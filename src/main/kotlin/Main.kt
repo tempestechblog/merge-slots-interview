@@ -37,11 +37,11 @@ data class CalendarKey(val agentId: String, val date: LocalDate)
 
 fun main() {
     val tempCalendar = visits2TempCalendar(generateVisits())
-    val calendar = mergeCalendar(tempCalendar)
+    val resultCalendar = mergeCalendar(tempCalendar)
 
-    calendar.forEach {
-        println("Calendar for ${it.agentId} on ${it.date}")
-        it.calendarItems
+    resultCalendar.forEach { calendar ->
+        println("Calendar for ${calendar.agentId} on ${calendar.date}")
+        calendar.calendarItems
             .filter { it.visits.isNotEmpty() }
             .forEach { slot ->
                 println("  ${slot.time.startSlot}-${slot.time.endSlot}: ${slot.visits.map { v -> v.id }}")
@@ -69,22 +69,23 @@ private fun visits2TempCalendar(visits: List<Visit>): Map<CalendarKey, TempCalen
     }
 
 private fun mergeCalendar(tempCalendar: Map<CalendarKey, TempCalendarItem>): List<Calendar> =
-    tempCalendar.map { (_, item) ->
-        val mergedSlots = buildList {
-            var index = 0
-            while (index < item.items.size) {
-                val endIndex = findEndIndex(index, item.items)
+    tempCalendar
+        .map { (_, item ) ->
+            val mergedSlots = buildList {
+                var index = 0
+                while (index < item.items.size) {
+                    val endIndex = findEndIndex(index, item.items)
 
-                val mergedVisits = (index..endIndex)
-                    .flatMap { item.items[it].values }
-                    .associateBy { it.id }
-                    .values
-                    .toList()
+                    val mergedVisits = (index..endIndex)
+                        .flatMap { item.items[it].values }
+                        .associateBy { it.id }
+                        .values
+                        .toList()
 
-                add(CalendarItem(VisitTime(index, endIndex), mergedVisits))
-                index = endIndex + 1
+                    add(CalendarItem(VisitTime(index, endIndex), mergedVisits))
+                    index = endIndex + 1
+                }
             }
-        }
 
         Calendar(item.agentId, item.date, mergedSlots)
     }
@@ -92,15 +93,12 @@ private fun mergeCalendar(tempCalendar: Map<CalendarKey, TempCalendarItem>): Lis
 private fun findEndIndex(startIndex: Int, slots: List<MutableMap<String, Visit>>): Int {
     if (slots[startIndex].isEmpty()) return startIndex
 
-    var end = slots[startIndex].maxOf { it.value.time.endSlot }
-    while (true) {
-        val newEnd = (startIndex..end)
-            .flatMap { slots[it].values }
-            .maxOfOrNull { it.time.endSlot } ?: end
-        if (newEnd == end) break
-        end = newEnd
-    }
-    return end
+    val end = slots[startIndex].maxOf { it.value.time.endSlot }
+
+    return if ( startIndex == end )
+        end
+    else
+        findEndIndex( end, slots)
 }
 
 fun generateVisits() = listOf(
@@ -108,5 +106,8 @@ fun generateVisits() = listOf(
     Visit("002", "agent1", LocalDate.now(), VisitTime(2, 5)),
     Visit("003", "agent1", LocalDate.now(), VisitTime(6, 8)),
     Visit("004", "agent2", LocalDate.now(), VisitTime(1, 4)),
-    Visit("005", "agent1", LocalDate.now().plusDays(1), VisitTime(1, 3))
+    Visit("005", "agent1", LocalDate.now().plusDays(1), VisitTime(1, 3)),
+    Visit("006", "agent1", LocalDate.now(), VisitTime(8, 10)),
+    Visit("007", "agent1", LocalDate.now(), VisitTime(11, 11)),
+    Visit("008", "agent1", LocalDate.now(), VisitTime(5, 6)),
 )
